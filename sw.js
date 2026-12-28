@@ -1,8 +1,39 @@
-/* garde tout le jeu dans l'appareil : il s'ouvre sans Internet */
-const CACHE = 'quest-life-418c14252f', FILES = ["./","course.css","dungeon.css","heros/fumi.pack","heros/fumi/bas.webp","heros/fumi/blanc.webp","heros/fumi/bouche.webp","heros/fumi/chaussures.webp","heros/fumi/cheveux.webp","heros/fumi/cils.webp","heros/fumi/corps.webp","heros/fumi/cravate.webp","heros/fumi/haut.webp","heros/fumi/iris.webp","heros/fumi/nuque.webp","heros/fumi/paupiere.webp","heros/fumi/reflet.webp","heros/fumi/sourcils.webp","heros/fumi/visage.webp","heros/male.pack","heros/male/bas.webp","heros/male/blanc.webp","heros/male/bouche.webp","heros/male/chaussures.webp","heros/male/cheveux.webp","heros/male/cils.webp","heros/male/corps.webp","heros/male/haut.webp","heros/male/iris.webp","heros/male/paupiere.webp","heros/male/reflet.webp","heros/male/sourcils.webp","heros/male/visage.webp","icon-192.png","icon-512.png","img/tenues/ilan-1.webp","img/tenues/ilan-2.webp","img/tenues/ilan-3.webp","img/tenues/ilan-4.webp","img/tenues/ilan-5.webp","img/tenues/karo-1.webp","img/tenues/karo-2.webp","img/tenues/karo-3.webp","img/tenues/karo-4.webp","img/tenues/karo-5.webp","index.html","js/anime.js","js/audio.js","js/cloud.js","js/config.js","js/course.js","js/couture.js","js/data.js","js/dungeon.js","js/famille.js","js/game.js","js/heros.js","js/idle.js","js/net.js","js/pack.js","js/portals.js","js/qr.js","js/skins.js","js/sprites.js","js/stage.js","js/system.js","js/ui.js","js/viewer.js","js/web.js","manifest.webmanifest","portals.css","style.css","vendor/BufferGeometryUtils.js","vendor/FBXLoader.js","vendor/GLTFLoader.js","vendor/NURBSCurve.js","vendor/NURBSUtils.js","vendor/SkeletonUtils.js","vendor/fflate.module.js","vendor/three-vrm.module.min.js","vendor/three.core.js","vendor/three.module.js"];
-self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting())));
-self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('quest-life-') && n !== CACHE).map(n => caches.delete(n)))).then(() => self.clients.claim())));
+/* Avec la clé de l'invitation, ce fichier déchiffre le jeu dans l'appareil et le garde pour jouer sans Internet. Sans elle, seule la porte s'affiche. */
+const CACHE = 'quest-life-e28ee01eb24486', DATA = 'ql-donnees', KEYS = 'ql-cle', LIST = 'e28ee01e605d51d5c68de6dc', BASE = self.registration.scope;
+const DOOR = ['./', 'porte.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'], url = p => new URL(p, BASE).href;
+const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json', webp: 'image/webp', png: 'image/png', svg: 'image/svg+xml', woff2: 'font/woff2' };
+let memo = null;
+async function keyNow() {
+  const r = await (await caches.open(KEYS)).match(url('cle')); if (!r) return null; const t = await r.text(); if (memo?.t === t) return memo;
+  const raw = Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)); memo = { t, key: await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']), list: null }; return memo;
+}
+async function open(k, id) {
+  const c = await caches.open(DATA), at = url('d/' + id), old = await c.match(at); if (old) return old.arrayBuffer();
+  const r = await fetch(at); if (!r.ok) throw new Error('fichier absent'); const b = await r.arrayBuffer();
+  const p = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, k.key, b.slice(12)); await c.put(at, new Response(p)).catch(() => {}); return p;
+}
+const table = async k => k.list ||= JSON.parse(new TextDecoder().decode(await open(k, LIST)));
+async function game(path) {
+  const k = await keyNow(); if (!k) return null; const id = (await table(k))[path]; if (!id) return null;
+  return new Response(await open(k, id), { headers: { 'content-type': TYPES[path.split('.').pop()] || 'application/octet-stream', 'cache-control': 'no-store' } });
+}
+/* tout le jeu dans l'appareil, sauf les personnages, pris quand on les regarde */
+async function keepAll() {
+  const k = await keyNow(); if (!k) return; const all = Object.entries(await table(k)).filter(([n]) => !/^perso\/.*\.bin$/.test(n)).map(e => e[1]);
+  for (let i = 0; i < all.length; i += 6) await Promise.all(all.slice(i, i + 6).map(id => open(k, id)));
+}
+async function sweep() {
+  const k = await keyNow(); if (!k) return; const good = new Set([LIST, ...Object.values(await table(k))].map(id => url('d/' + id))), c = await caches.open(DATA);
+  for (const r of await c.keys()) if (!good.has(r.url)) await c.delete(r);
+}
+self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(DOOR.map(f => new Request(f, { cache: 'reload' })))).then(() => keepAll().catch(() => {})).then(() => self.skipWaiting())));
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(n => Promise.all(n.filter(x => x.startsWith('quest-life-') && x !== CACHE).map(x => caches.delete(x)))).then(() => sweep().catch(() => {})).then(() => self.clients.claim())));
+self.addEventListener('message', e => { if (e.data === 'tout') e.waitUntil(keepAll().catch(() => {})); });
 self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;       // le relais de la course n'est jamais mis en cache
-  e.respondWith(caches.open(CACHE).then(c => c.match(e.request, { ignoreSearch: true })).then(r => r || fetch(e.request)));
+  const u = new URL(e.request.url); if (e.request.method !== 'GET' || !u.href.startsWith(BASE)) return;           // les relais de la course passent directement
+  const path = decodeURIComponent(u.pathname.slice(new URL(BASE).pathname.length)) || 'index.html'; if (/^(d\/|sw\.js|rappel\/)/.test(path)) return;
+  e.respondWith((async () => {
+    const r = await game(path).catch(() => null); if (r) return r;
+    return await (await caches.open(CACHE)).match(path === 'index.html' ? url('./') : u.href, { ignoreSearch: true }) || fetch(e.request);
+  })());
 });
