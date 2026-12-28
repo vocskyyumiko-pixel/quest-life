@@ -6,7 +6,7 @@ async function works(key) {
   const b = await fetch('d/essai', { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error('reseau'); return r.arrayBuffer(); });
   try { const k = await crypto.subtle.importKey('raw', Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)), 'AES-GCM', false, ['decrypt']); await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, k, b.slice(12)); return true; } catch { return false; }
 }
-const ask = note => show('JEU PRIVÉ', 'On entre ici seulement avec une invitation. Demande-la à la personne qui a créé la course.', note, true);
+const ask = note => show('JEU PRIVÉ', 'On entre ici seulement avec une invitation. Elle se copie dans le jeu sur PC : onglet Course, « Le lien du jeu ».', note, true);
 async function enter(key, rest) {
   show('OUVERTURE…', 'Le jeu se prépare. La première fois, cela peut prendre une minute.');
   try {
@@ -21,7 +21,7 @@ async function enter(key, rest) {
     const home = new URL('./', location.href).href; history.replaceState(null, '', home + (rest ? '#' + rest : '')); location.reload();
   } catch { ask('Pas de connexion : vérifie Internet, puis réessaie.'); }
 }
-$('form').addEventListener('submit', e => { e.preventDefault(); const t = $('lien').value.trim(), k = keyIn(t) || (/^[\w-]{22}$/.test(t) ? t : ''); if (k) enter(k, restIn(t)); else ask('Ce n’est pas un lien d’invitation complet.'); });
+$('form').addEventListener('submit', e => { e.preventDefault(); const t = $('lien').value.trim(), k = keyIn(t) || (/^[\w-]{22}$/.test(t) ? t : ''); if (k) enter(k, restIn(t)); else ask('Ce lien n’est pas complet : il manque la clé. Dans le jeu sur PC, onglet Course, appuie sur « Copier pour mes frères », puis colle ici le lien copié.'); });
 (async () => {
   if (!navigator.serviceWorker || !window.caches || !crypto.subtle) return show('JEU PRIVÉ', 'Ouvre ce lien dans Chrome, Edge ou Safari, hors navigation privée. Ce navigateur ne peut pas lancer le jeu.');
   const key = keyIn(location.hash) || await caches.open(KEYS).then(c => c.match(slot())).then(r => r?.text()).catch(() => ''); if (key) enter(key, restIn(location.hash)); else { ask(''); navigator.serviceWorker.register('sw.js').catch(() => {}); }
