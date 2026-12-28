@@ -1,6 +1,6 @@
 'use strict';
 const $ = id => document.getElementById(id), KEYS = 'ql-cle', slot = () => new URL('cle', location.href.split(/[?#]/)[0]).href;
-const show = (title, text, note = '', form = false) => { $('titre').textContent = title; $('texte').textContent = text; $('note').textContent = note; $('form').hidden = !form; };
+const show = (title, text, note = '', form = false) => { $('titre').textContent = title; $('texte').textContent = text; $('note').textContent = note; $('form').hidden = !form; $('copier').hidden = true; };
 const keyIn = t => /[#&]cle=([\w-]{22})(?![\w-])/.exec(t)?.[1], restIn = t => /[#&]((?:course|partie)=[\w-]+)/.exec(t)?.[1];
 async function works(key) {
   const b = await fetch('d/essai', { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error('reseau'); return r.arrayBuffer(); });
@@ -11,6 +11,11 @@ const ask = note => show('JEU PRIVÉ', 'On entre ici seulement avec une invitati
 const room = async () => { try { await (await caches.open('ql-test')).put(slot(), new Response('1')); await caches.delete('ql-test'); return ''; } catch (e) { return e.name || 'erreur'; } };
 const blocked = why => /Quota/.test(why) ? ask('Il n’y a plus assez de place sur cet appareil. Libère de la place, puis réessaie.')
   : show('ACCÈS BLOQUÉ', navigator.brave ? 'Brave bloque la mémoire de ce site, et le jeu en a besoin. Clique sur le lion, à droite de l’adresse, et désactive les boucliers pour ce site. Puis recharge la page.' : 'Ton navigateur bloque la mémoire de ce site, et le jeu en a besoin. Clique sur l’icône à gauche de l’adresse, autorise les cookies pour ce site, puis recharge la page.', 'Si ça bloque encore, autorise les cookies dans les réglages du navigateur, ou ouvre le lien dans un autre navigateur.');
+/* navigateur intégré à une application : il affiche la page, mais ne sait pas installer le jeu. On rend le lien complet pour l'ouvrir ailleurs. */
+function elsewhere(key, rest) {
+  show('OUVRE-LE AILLEURS', 'Ton lien est bon, mais ce navigateur ne sait pas installer le jeu. C’est souvent le cas des navigateurs cachés dans une application. Copie le lien, puis colle-le dans Chrome, Brave, Edge ou Safari.');
+  $('copier').hidden = false; $('copier').onclick = () => { const t = new URL('e.html', location.href.split(/[?#]/)[0]).href + '#cle=' + key + (rest ? '&' + rest : ''); navigator.clipboard.writeText(t).then(() => { $('note').textContent = 'Lien copié.'; }, () => { $('lien').value = t; $('form').hidden = false; $('lien').select(); $('note').textContent = 'Copie le lien affiché ci-dessus.'; }); };
+}
 async function sure(f, n = 3) { for (;;) try { return await f(); } catch (e) { if (!--n) throw e; await new Promise(r => setTimeout(r, 1200)); } }
 async function enter(key, rest) {
   show('OUVERTURE…', 'Le jeu se prépare. La première fois, cela peut prendre une minute.');
@@ -27,7 +32,8 @@ async function enter(key, rest) {
     const home = new URL('./', location.href).href; history.replaceState(null, '', home + (rest ? '#' + rest : '')); location.reload();
   } catch (e) {
     if (/Security|Quota/.test(e.name)) return blocked(e.name);
-    ask(step === 'réseau' ? 'Le site ne répond pas : vérifie Internet, puis réessaie. Un bloqueur de publicité peut aussi l’empêcher.' : `Le navigateur refuse d’installer le jeu (${e.name}). Recharge la page, ou ouvre le lien dans un autre navigateur.`);
+    if (step !== 'réseau') return elsewhere(key, rest);
+    ask('Le site ne répond pas : vérifie Internet, puis réessaie. Un bloqueur de publicité peut aussi l’empêcher.');
   }
 }
 $('form').addEventListener('submit', e => { e.preventDefault(); const t = $('lien').value.trim(), k = keyIn(t) || (/^[\w-]{22}$/.test(t) ? t : ''); if (k) enter(k, restIn(t)); else ask('Ce lien n’est pas complet : il manque la clé. Dans le jeu sur PC, onglet Course, appuie sur « Copier pour mes frères », puis colle ici le lien copié.'); });
