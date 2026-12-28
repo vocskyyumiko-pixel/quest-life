@@ -299,7 +299,7 @@ function show(look) {
   if (current !== key || !pending) {
     const mine = ++turn, old = () => mine !== turn;
     current = key; el.classList.add('loading');
-    pending = load(look, old).then(ok => { if (!old()) { el.classList.remove('loading'); if (!ok) current = null; } return ok; });   // un échec pourra être retenté
+    pending = load(look, old).then(ok => { if (!old()) { if (ok) { last = 0; frame(performance.now()); } el.classList.remove('loading'); if (!ok) current = null; } return ok; });   // la première image est dessinée avant d'enlever « Chargement » ; un échec pourra être retenté
   }
   return pending;
 }
