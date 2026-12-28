@@ -18,7 +18,7 @@ async function enter(key, rest) {
     (reg.active || navigator.serviceWorker.controller)?.postMessage('tout');
     if (sessionStorage.getItem('ql-essais') > 2) { sessionStorage.removeItem('ql-essais'); return ask('Le jeu ne s’ouvre pas dans ce navigateur. Essaie avec Chrome, Edge ou Safari.'); }
     sessionStorage.setItem('ql-essais', +(sessionStorage.getItem('ql-essais') || 0) + 1);
-    history.replaceState(null, '', location.pathname + (rest ? '#' + rest : '')); location.reload();
+    const home = new URL('./', location.href).href; history.replaceState(null, '', home + (rest ? '#' + rest : '')); location.reload();
   } catch { ask('Pas de connexion : vérifie Internet, puis réessaie.'); }
 }
 $('form').addEventListener('submit', e => { e.preventDefault(); const t = $('lien').value.trim(), k = keyIn(t) || (/^[\w-]{22}$/.test(t) ? t : ''); if (k) enter(k, restIn(t)); else ask('Ce n’est pas un lien d’invitation complet.'); });

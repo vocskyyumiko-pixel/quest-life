@@ -1,6 +1,6 @@
 /* Avec la clé de l'invitation, ce fichier déchiffre le jeu dans l'appareil et le garde pour jouer sans Internet. Sans elle, seule la porte s'affiche. */
-const CACHE = 'quest-life-e28ee01eb24486', DATA = 'ql-donnees', KEYS = 'ql-cle', LIST = 'e28ee01e605d51d5c68de6dc', BASE = self.registration.scope;
-const DOOR = ['./', 'porte.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'], url = p => new URL(p, BASE).href;
+const CACHE = 'quest-life-465a74c16267de', DATA = 'ql-donnees', KEYS = 'ql-cle', LIST = '465a74c122b2d2aae181c053', BASE = self.registration.scope;
+const DOOR = ['./', 'e.html', 'porte.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'], url = p => new URL(p, BASE).href;
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json', webp: 'image/webp', png: 'image/png', svg: 'image/svg+xml', woff2: 'font/woff2' };
 let memo = null;
 async function keyNow() {
@@ -27,7 +27,12 @@ async function sweep() {
   for (const r of await c.keys()) if (!good.has(r.url)) await c.delete(r);
 }
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(DOOR.map(f => new Request(f, { cache: 'reload' })))).then(() => keepAll().catch(() => {})).then(() => self.skipWaiting())));
-self.addEventListener('activate', e => e.waitUntil(caches.keys().then(n => Promise.all(n.filter(x => x.startsWith('quest-life-') && x !== CACHE).map(x => caches.delete(x)))).then(() => sweep().catch(() => {})).then(() => self.clients.claim())));
+self.addEventListener('activate', e => e.waitUntil((async () => {
+  const past = (await caches.keys()).filter(x => x.startsWith('quest-life-') && x !== CACHE); let open = false;
+  for (const x of past) if (await (await caches.open(x)).match(url('js/skins.js'))) open = true;                // l'ancien jeu, d'avant le lien privé, est encore à l'écran
+  await Promise.all(past.map(x => caches.delete(x))); await sweep().catch(() => {}); await self.clients.claim();
+  if (open) for (const c of await self.clients.matchAll({ type: 'window' })) if (c.url.startsWith(BASE) && !c.url.startsWith(url('e.html'))) c.navigate(c.url).catch(() => {});   // recharge avec l'invitation
+})()));
 self.addEventListener('message', e => { if (e.data === 'tout') e.waitUntil(keepAll().catch(() => {})); });
 self.addEventListener('fetch', e => {
   const u = new URL(e.request.url); if (e.request.method !== 'GET' || !u.href.startsWith(BASE)) return;           // les relais de la course passent directement
