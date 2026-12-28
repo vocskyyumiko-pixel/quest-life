@@ -1,5 +1,5 @@
 /* Avec la clé de l'invitation, ce fichier déchiffre le jeu dans l'appareil et le garde pour jouer sans Internet. Sans elle, seule la porte s'affiche. */
-const CACHE = 'quest-life-465a74c16267de', DATA = 'ql-donnees', KEYS = 'ql-cle', LIST = '465a74c122b2d2aae181c053', BASE = self.registration.scope;
+const CACHE = 'quest-life-9c3e8fb2cb05b0', DATA = 'ql-donnees', KEYS = 'ql-cle', LIST = '9c3e8fb2a4099bee9ad8a39f', BASE = self.registration.scope;
 const DOOR = ['./', 'e.html', 'porte.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'], url = p => new URL(p, BASE).href;
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json', webp: 'image/webp', png: 'image/png', svg: 'image/svg+xml', woff2: 'font/woff2' };
 let memo = null;
@@ -17,9 +17,9 @@ async function game(path) {
   const k = await keyNow(); if (!k) return null; const id = (await table(k))[path]; if (!id) return null;
   return new Response(await open(k, id), { headers: { 'content-type': TYPES[path.split('.').pop()] || 'application/octet-stream', 'cache-control': 'no-store' } });
 }
-/* tout le jeu dans l'appareil, sauf les personnages, pris quand on les regarde */
+/* tout le jeu dans l'appareil, sauf les personnages et les objets 3D, pris quand on les regarde */
 async function keepAll() {
-  const k = await keyNow(); if (!k) return; const all = Object.entries(await table(k)).filter(([n]) => !/^perso\/.*\.bin$/.test(n)).map(e => e[1]);
+  const k = await keyNow(); if (!k) return; const all = Object.entries(await table(k)).filter(([n]) => !/^perso\/.*\.bin$|^garde\/.*\.glb$/.test(n)).map(e => e[1]);
   for (let i = 0; i < all.length; i += 6) await Promise.all(all.slice(i, i + 6).map(id => open(k, id)));
 }
 async function sweep() {
