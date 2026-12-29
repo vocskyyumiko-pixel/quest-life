@@ -1,5 +1,5 @@
 /* Avec la clé de l'invitation, ce fichier déchiffre le jeu dans l'appareil et le garde pour jouer sans Internet. Sans elle, seule la porte s'affiche. */
-const CACHE = 'quest-life-e9fe8e88eb2e09', DATA = 'ql-donnees', KEYS = 'ql-cle', LIST = 'e9fe8e885db38887ca590cce', BASE = self.registration.scope;
+const CACHE = 'quest-life-6b8a1fe145df49', DATA = 'ql-donnees', KEYS = 'ql-cle', LIST = '6b8a1fe1d87b1752843cf60f', BASE = self.registration.scope;
 const DOOR = ['./', 'e.html', 'porte.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'], url = p => new URL(p, BASE).href;
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json', webp: 'image/webp', png: 'image/png', svg: 'image/svg+xml', woff2: 'font/woff2' };
 let memo = null;
@@ -9,7 +9,7 @@ async function keyNow() {
 }
 async function open(k, id) {
   const c = await caches.open(DATA), at = url('d/' + id), old = await c.match(at); if (old) return old.arrayBuffer();
-  const r = await fetch(at); if (!r.ok) throw new Error('fichier absent'); const b = await r.arrayBuffer();
+  const r = await fetch(at, { signal: AbortSignal.timeout(25000) }); if (!r.ok) throw new Error('fichier absent'); const b = await r.arrayBuffer();
   const p = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, k.key, b.slice(12)); await c.put(at, new Response(p)).catch(() => {}); return p;
 }
 const table = async k => k.list ||= JSON.parse(new TextDecoder().decode(await open(k, LIST)));
@@ -20,13 +20,22 @@ async function game(path) {
 /* tout le jeu dans l'appareil, sauf les personnages et les objets 3D, pris quand on les regarde */
 async function keepAll() {
   const k = await keyNow(); if (!k) return; const all = Object.entries(await table(k)).filter(([n]) => !/^perso\/.*\.bin$|^garde\/.*\.glb$/.test(n)).map(e => e[1]);
-  for (let i = 0; i < all.length; i += 6) await Promise.all(all.slice(i, i + 6).map(id => open(k, id)));
+  await take(k, all);
+}
+/* un fichier qui ne vient pas n'arrête pas les autres : il sera repris quand le jeu en aura besoin */
+async function take(k, ids, tell) {
+  let i = 0, n = 0; await Promise.all(Array.from({ length: 10 }, async () => { while (i < ids.length) { await open(k, ids[i++]).catch(() => {}); tell?.(++n, ids.length); } }));
+}
+/* première ouverture : seulement ce qu'il faut pour afficher le jeu ; le reste arrive pendant qu'on joue */
+async function keepFirst() {
+  const k = await keyNow(); if (!k) return; const ids = Object.entries(await table(k)).filter(([n]) => /\.(html|js|css|json)$/.test(n)).map(e => e[1]), pages = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  await take(k, ids, (n, all) => { for (const c of pages) c.postMessage({ part: n / all }); });
 }
 async function sweep() {
   const k = await keyNow(); if (!k) return; const good = new Set([LIST, ...Object.values(await table(k))].map(id => url('d/' + id))), c = await caches.open(DATA);
   for (const r of await c.keys()) if (!good.has(r.url)) await c.delete(r);
 }
-self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(DOOR.map(f => new Request(f, { cache: 'reload' })))).then(() => keepAll().catch(() => {})).then(() => self.skipWaiting())));
+self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(DOOR.map(f => new Request(f, { cache: 'reload' })))).then(() => keepFirst().catch(() => {})).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil((async () => {
   const past = (await caches.keys()).filter(x => x.startsWith('quest-life-') && x !== CACHE); let open = false;
   for (const x of past) if (await (await caches.open(x)).match(url('js/skins.js'))) open = true;                // l'ancien jeu, d'avant le lien privé, est encore à l'écran

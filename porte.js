@@ -17,13 +17,14 @@ function elsewhere(key, rest) {
   $('copier').hidden = false; $('copier').onclick = () => { const t = new URL('e.html', location.href.split(/[?#]/)[0]).href + '#cle=' + key + (rest ? '&' + rest : ''); navigator.clipboard.writeText(t).then(() => { $('note').textContent = 'Lien copié.'; }, () => { $('lien').value = t; $('form').hidden = false; $('lien').select(); $('note').textContent = 'Copie le lien affiché ci-dessus.'; }); };
 }
 async function sure(f, n = 3) { for (;;) try { return await f(); } catch (e) { if (!--n) throw e; await new Promise(r => setTimeout(r, 1200)); } }
+navigator.serviceWorker?.addEventListener('message', e => { if (e.data?.part >= 0 && $('titre').textContent === 'OUVERTURE…') $('note').textContent = `Chargement : ${Math.round(e.data.part * 100)} %`; });
 async function enter(key, rest) {
   show('OUVERTURE…', 'Le jeu se prépare. La première fois, cela peut prendre une minute.');
   const full = await room(); if (full) return blocked(full); let step = 'réseau';
   try {
     if (!await sure(() => works(key))) return ask('Cette invitation ne marche pas ou plus : demande un nouveau lien.');
     await (await caches.open(KEYS)).put(slot(), new Response(key));
-    step = 'installation'; const reg = await sure(() => navigator.serviceWorker.register('sw.js')); await reg.update().catch(() => {}); await navigator.serviceWorker.ready;
+    step = 'installation'; const reg = await sure(() => navigator.serviceWorker.register('sw.js')); await reg.update().catch(() => {}); navigator.serviceWorker.startMessages?.(); await Promise.race([navigator.serviceWorker.ready, new Promise((_, no) => setTimeout(() => { step = 'réseau'; no(new Error('trop long')); }, 90000))]);
     if (!navigator.serviceWorker.controller) await new Promise(r => { navigator.serviceWorker.addEventListener('controllerchange', r, { once: true }); setTimeout(r, 8000); });
     const sw = reg.installing || reg.waiting; if (sw) await new Promise(r => { sw.addEventListener('statechange', () => /activated|redundant/.test(sw.state) && r()); setTimeout(r, 60000); });
     (reg.active || navigator.serviceWorker.controller)?.postMessage('tout');
@@ -33,7 +34,7 @@ async function enter(key, rest) {
   } catch (e) {
     if (/Security|Quota/.test(e.name)) return blocked(e.name);
     if (step !== 'réseau') return elsewhere(key, rest);
-    ask('Le site ne répond pas : vérifie Internet, puis réessaie. Un bloqueur de publicité peut aussi l’empêcher.');
+    ask(e.message === 'trop long' ? 'Le chargement est trop long. Vérifie ton Internet, puis recharge la page : il reprend où il s’est arrêté.' : 'Le site ne répond pas : vérifie Internet, puis réessaie. Un bloqueur de publicité peut aussi l’empêcher.');
   }
 }
 $('form').addEventListener('submit', e => { e.preventDefault(); const t = $('lien').value.trim(), k = keyIn(t) || (/^[\w-]{22}$/.test(t) ? t : ''); if (k) enter(k, restIn(t)); else ask('Ce lien n’est pas complet : il manque la clé. Dans le jeu sur PC, onglet Course, appuie sur « Copier pour mes frères », puis colle ici le lien copié.'); });
