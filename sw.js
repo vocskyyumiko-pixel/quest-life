@@ -1,7 +1,7 @@
 /* Avec la clé de l'invitation, ce fichier déchiffre le jeu dans l'appareil et le garde pour jouer sans Internet. Sans elle, seule la porte s'affiche. */
-const CACHE = 'quest-life-2707858245df49', DATA = 'ql-donnees', KEYS = 'ql-cle', LIST = '2707858251fa72499831e231', BASE = self.registration.scope;
+const CACHE = 'quest-life-90c6d508e1fcb6', DATA = 'ql-donnees', KEYS = 'ql-cle', LIST = '90c6d508115cebb86c1d695c', BASE = self.registration.scope;
 const DOOR = ['./', 'e.html', 'porte.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'], url = p => new URL(p, BASE).href;
-const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json', webp: 'image/webp', png: 'image/png', svg: 'image/svg+xml', woff2: 'font/woff2' };
+const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json', webp: 'image/webp', png: 'image/png', svg: 'image/svg+xml', woff2: 'font/woff2', mp3: 'audio/mpeg' };
 let memo = null;
 async function keyNow() {
   const r = await (await caches.open(KEYS)).match(url('cle')); if (!r) return null; const t = await r.text(); if (memo?.t === t) return memo;
@@ -17,9 +17,9 @@ async function game(path) {
   const k = await keyNow(); if (!k) return null; const id = (await table(k))[path]; if (!id) return null;
   return new Response(await open(k, id), { headers: { 'content-type': TYPES[path.split('.').pop()] || 'application/octet-stream', 'cache-control': 'no-store' } });
 }
-/* tout le jeu dans l'appareil, sauf les personnages et les objets 3D, pris quand on les regarde */
+/* tout le jeu dans l'appareil, sauf les personnages, les objets 3D et les musiques, pris quand on les regarde ou les écoute */
 async function keepAll() {
-  const k = await keyNow(); if (!k) return; const all = Object.entries(await table(k)).filter(([n]) => !/^perso\/.*\.bin$|^garde\/.*\.glb$/.test(n)).map(e => e[1]);
+  const k = await keyNow(); if (!k) return; const all = Object.entries(await table(k)).filter(([n]) => !/^perso\/.*\.bin$|^garde\/.*\.glb$|\.mp3$/.test(n)).map(e => e[1]);
   await take(k, all);
 }
 /* un fichier qui ne vient pas n'arrête pas les autres : il sera repris quand le jeu en aura besoin */
