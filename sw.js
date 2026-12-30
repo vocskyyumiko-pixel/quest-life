@@ -1,5 +1,5 @@
 /* Avec la clé de l'invitation, ce fichier déchiffre le jeu dans l'appareil et le garde pour jouer sans Internet. Sans elle, seule la porte s'affiche. */
-const CACHE = 'quest-life-90c6d508e1fcb6', DATA = 'ql-donnees', KEYS = 'ql-cle', LIST = '90c6d508115cebb86c1d695c', BASE = self.registration.scope;
+const CACHE = 'quest-life-a04e97bc684437', DATA = 'ql-donnees', KEYS = 'ql-cle', LIST = 'a04e97bcd8e8c23af6d92844', BASE = self.registration.scope;
 const DOOR = ['./', 'e.html', 'porte.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'], url = p => new URL(p, BASE).href;
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json', webp: 'image/webp', png: 'image/png', svg: 'image/svg+xml', woff2: 'font/woff2', mp3: 'audio/mpeg' };
 let memo = null;
@@ -7,15 +7,15 @@ async function keyNow() {
   const r = await (await caches.open(KEYS)).match(url('cle')); if (!r) return null; const t = await r.text(); if (memo?.t === t) return memo;
   const raw = Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)); memo = { t, key: await crypto.subtle.importKey('raw', raw, 'AES-GCM', false, ['decrypt']), list: null }; return memo;
 }
-async function open(k, id) {
+async function open(k, id, ms = 25000) {
   const c = await caches.open(DATA), at = url('d/' + id), old = await c.match(at); if (old) return old.arrayBuffer();
-  const r = await fetch(at, { signal: AbortSignal.timeout(25000) }); if (!r.ok) throw new Error('fichier absent'); const b = await r.arrayBuffer();
+  const r = await fetch(at, { signal: AbortSignal.timeout(ms) }); if (!r.ok) throw new Error('fichier absent'); const b = await r.arrayBuffer();
   const p = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, k.key, b.slice(12)); await c.put(at, new Response(p)).catch(() => {}); return p;
 }
 const table = async k => k.list ||= JSON.parse(new TextDecoder().decode(await open(k, LIST)));
 async function game(path) {
   const k = await keyNow(); if (!k) return null; const id = (await table(k))[path]; if (!id) return null;
-  return new Response(await open(k, id), { headers: { 'content-type': TYPES[path.split('.').pop()] || 'application/octet-stream', 'cache-control': 'no-store' } });
+  return new Response(await open(k, id, path.endsWith('.mp3') ? 240000 : 25000), { headers: { 'content-type': TYPES[path.split('.').pop()] || 'application/octet-stream', 'cache-control': 'no-store' } });
 }
 /* tout le jeu dans l'appareil, sauf les personnages, les objets 3D et les musiques, pris quand on les regarde ou les écoute */
 async function keepAll() {
