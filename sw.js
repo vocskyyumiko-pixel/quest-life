@@ -1,5 +1,5 @@
 /* Avec la clé de l'invitation, ce fichier déchiffre le jeu dans l'appareil et le garde pour jouer sans Internet. Sans elle, seule la porte s'affiche. */
-const CACHE = 'quest-life-e8ade8a2684437', DATA = 'ql-donnees', KEYS = 'ql-cle', LIST = 'e8ade8a2d4c4ecfc33d9967c', BASE = self.registration.scope;
+const CACHE = 'quest-life-88a7fa3b684437', DATA = 'ql-donnees', KEYS = 'ql-cle', LIST = '88a7fa3b14b54801302f0150', BASE = self.registration.scope;
 const DOOR = ['./', 'e.html', 'porte.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'], url = p => new URL(p, BASE).href;
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json', webp: 'image/webp', png: 'image/png', svg: 'image/svg+xml', woff2: 'font/woff2', mp3: 'audio/mpeg' };
 let memo = null;
