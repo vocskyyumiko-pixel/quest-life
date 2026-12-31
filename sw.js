@@ -1,5 +1,5 @@
 /* Avec la clé de l'invitation, ce fichier déchiffre le jeu dans l'appareil et le garde pour jouer sans Internet. Sans elle, seule la porte s'affiche. */
-const CACHE = 'quest-life-68d8e892388245', DATA = 'ql-donnees', KEYS = 'ql-cle', LIST = '68d8e89229c07c27cf51385e', BASE = self.registration.scope;
+const CACHE = 'quest-life-41a87647e3eed6', DATA = 'ql-donnees', KEYS = 'ql-cle', LIST = '41a87647926aeb814538582c', BASE = self.registration.scope;
 const DOOR = ['./', 'e.html', 'porte.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'], url = p => new URL(p, BASE).href;
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json', webp: 'image/webp', png: 'image/png', svg: 'image/svg+xml', woff2: 'font/woff2', mp3: 'audio/mpeg' };
 let memo = null;
@@ -9,8 +9,8 @@ async function keyNow() {
 }
 async function open(k, id, ms = 25000) {
   const c = await caches.open(DATA), at = url('d/' + id), old = await c.match(at); if (old) return old.arrayBuffer();
-  const r = await fetch(at, { signal: AbortSignal.timeout(ms) }); if (!r.ok) throw new Error('fichier absent'); const b = await r.arrayBuffer();
-  const p = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, k.key, b.slice(12)); await c.put(at, new Response(p)).catch(() => {}); return p;
+  const prendre = async cache => { const r = await fetch(at, { cache, signal: AbortSignal.timeout(ms) }); if (!r.ok) throw new Error('fichier absent'); const b = await r.arrayBuffer(); return crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, k.key, b.slice(12)); };
+  const p = await prendre('default').catch(e => { if (/Timeout|TypeError/.test(e.name)) throw e; return prendre('reload'); }); await c.put(at, new Response(p)).catch(() => {}); return p;
 }
 const table = async k => k.list ||= JSON.parse(new TextDecoder().decode(await open(k, LIST)));
 async function game(path) {
@@ -31,11 +31,15 @@ async function keepFirst() {
   const k = await keyNow(); if (!k) return; const ids = Object.entries(await table(k)).filter(([n]) => /\.(html|js|css|json)$/.test(n)).map(e => e[1]), pages = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
   await take(k, ids, (n, all) => { for (const c of pages) c.postMessage({ part: n / all }); });
 }
+async function keepNew() {
+  const k = await keyNow(); if (!k) return; const ids = Object.entries(await table(k)).filter(([n]) => /\.(html|js|css|json)$/.test(n)).map(e => e[1]);
+  let i = 0; await Promise.all(Array.from({ length: 10 }, async () => { while (i < ids.length) { const id = ids[i++]; await open(k, id).catch(() => open(k, id)); } }));
+}
 async function sweep() {
   const k = await keyNow(); if (!k) return; const good = new Set([LIST, ...Object.values(await table(k))].map(id => url('d/' + id))), c = await caches.open(DATA);
   for (const r of await c.keys()) if (!good.has(r.url)) await c.delete(r);
 }
-self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(DOOR.map(f => new Request(f, { cache: 'reload' })))).then(() => keepFirst().catch(() => {})).then(() => self.skipWaiting())));
+self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => Promise.all(DOOR.map(async f => { const r = await fetch(f, { cache: 'reload' }); if (!r.ok) throw new Error('porte'); await c.put(url(f), new Response(await r.blob(), { headers: { 'content-type': r.headers.get('content-type') || '' } })); }))).then(() => self.registration.active ? keepNew() : keepFirst().catch(() => {})).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil((async () => {
   const past = (await caches.keys()).filter(x => x.startsWith('quest-life-') && x !== CACHE); let open = false;
   for (const x of past) if (await (await caches.open(x)).match(url('js/skins.js'))) open = true;                // l'ancien jeu, d'avant le lien privé, est encore à l'écran
