@@ -1,7 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id), KEYS = 'ql-cle', slot = () => new URL('cle', location.href.split(/[?#]/)[0]).href;
 const show = (title, text, note = '', form = false) => { $('titre').textContent = title; $('texte').textContent = text; $('note').textContent = note; $('form').hidden = !form; $('copier').hidden = true; };
-const keyIn = t => /[#&]cle=([\w-]{22})(?![\w-])/.exec(t)?.[1], restIn = t => /[#&]((?:course|partie)=[\w-]+)/.exec(t)?.[1];
+const keyIn = t => /[#&]cle=([\w-]{22})(?![\w-])/.exec(t)?.[1], restIn = t => /[#&]((?:course|partie)=[\w-]+|essai(?![\w-]))/.exec(t)?.[1];
 async function works(key) {
   const b = await fetch('d/essai', { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error('reseau'); return r.arrayBuffer(); });
   try { const k = await crypto.subtle.importKey('raw', Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0)), 'AES-GCM', false, ['decrypt']); await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b.slice(0, 12) }, k, b.slice(12)); return true; } catch { return false; }
