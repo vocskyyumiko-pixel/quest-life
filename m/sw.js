@@ -1,5 +1,5 @@
 /* Avec la clé de l'invitation, ce fichier déchiffre le jeu dans l'appareil et le garde pour jouer sans Internet. Sans elle, seule la porte s'affiche. */
-const CACHE = 'qlm-jeu-2f9a9c58e3eed6', DATA = 'qlm-donnees', KEYS = 'ql-cle', LIST = '2f9a9c58c7c0c12faa784fa0', BASE = self.registration.scope;
+const CACHE = 'qlm-jeu-64161a6de3eed6', DATA = 'qlm-donnees', KEYS = 'ql-cle', LIST = '64161a6d8ec412b2801a246d', BASE = self.registration.scope;
 const DOOR = ['./', 'e.html', 'porte.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'], url = p => new URL(p, BASE).href;
 const TYPES = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8', json: 'application/json', webp: 'image/webp', png: 'image/png', svg: 'image/svg+xml', woff2: 'font/woff2', mp3: 'audio/mpeg' };
 let memo = null;
